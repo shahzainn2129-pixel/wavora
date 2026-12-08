@@ -25,9 +25,6 @@ ThemeData buildTheme() {
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.white,
     splashFactory: InkRipple.splashFactory,
-    pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-    }),
     inputDecorationTheme: const InputDecorationTheme(
       hintStyle: TextStyle(color: AppColors.faint, fontSize: 14),
       labelStyle: TextStyle(color: AppColors.grey, fontSize: 14),
