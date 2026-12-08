@@ -1,5 +1,7 @@
 name: Build WAVORA APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -21,3 +23,10 @@ jobs:
         with:
           name: wavora-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+      - name: Publish direct download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk WAVORA.apk
+          gh release create "build-${{ github.run_number }}" WAVORA.apk \
+            --title "WAVORA build ${{ github.run_number }}" --notes "Android APK" --latest
