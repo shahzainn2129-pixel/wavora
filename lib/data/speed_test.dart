@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -7,6 +8,66 @@ import 'dart:typed_data';
 class SpeedTest {
   static const _host = 'speed.cloudflare.com';
   static const _limit = Duration(seconds: 8);
+
+  /// Median round-trip time and jitter (ms) over a reused HTTPS connection.
+  Future<(double, double)> latency() async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+    try {
+      final samples = <double>[];
+      for (var i = 0; i < 11; i++) {
+        final watch = Stopwatch()..start();
+        final request = await client.getUrl(Uri.https(_host, '/__down', {'bytes': '0'}));
+        final response = await request.close().timeout(_limit);
+        await response.drain<void>();
+        // The first request includes connection setup, so skip it.
+        if (i > 0) samples.add(watch.elapsedMicroseconds / 1000);
+      }
+      return summarize(samples);
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  static (double, double) summarize(List<double> samples) {
+    var change = 0.0;
+    for (var i = 1; i < samples.length; i++) {
+      change += (samples[i] - samples[i - 1]).abs();
+    }
+    final sorted = [...samples]..sort();
+    return (sorted[sorted.length ~/ 2], samples.length < 2 ? 0 : change / (samples.length - 1));
+  }
+
+  /// Percentage of lost pings, or null when the network blocks ping.
+  Future<double?> packetLoss() async {
+    try {
+      final result = await Process.run('/system/bin/ping', ['-c', '20', '-i', '0.2', '-W', '1', '1.1.1.1'])
+          .timeout(const Duration(seconds: 12));
+      final match = RegExp(r'([\d.]+)% packet loss').firstMatch('${result.stdout}');
+      final loss = match == null ? null : double.tryParse(match.group(1)!);
+      return loss == 100 ? null : loss;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Public IP and the test server's location code.
+  Future<(String?, String?)> connectionInfo() async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 6);
+    try {
+      final request = await client.getUrl(Uri.https(_host, '/cdn-cgi/trace'));
+      final response = await request.close().timeout(_limit);
+      final body = await response.transform(utf8.decoder).join().timeout(_limit);
+      final values = {
+        for (final line in body.split('\n'))
+          if (line.contains('=')) line.split('=').first: line.split('=').last
+      };
+      return (values['ip'], values['colo']);
+    } catch (_) {
+      return (null, null);
+    } finally {
+      client.close(force: true);
+    }
+  }
 
   Future<double> download(void Function(double) progress) => _run(progress, 60 * 1000000, (client, add) async {
         final request = await client.getUrl(Uri.https(_host, '/__down', {'bytes': '5000000'}));

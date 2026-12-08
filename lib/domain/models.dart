@@ -45,9 +45,28 @@ class SavedRouter {
 }
 
 class SpeedResult {
-  const SpeedResult(this.time, this.download, this.upload);
+  const SpeedResult(this.time, this.download, this.upload, {this.ping, this.jitter, this.loss});
+  final double? ping, jitter, loss; // ms, ms, percent
   final DateTime time;
   final double download, upload; // Mbps
 
-  List<Object> toJson() => [time.millisecondsSinceEpoch, download, upload];
+  List<Object?> toJson() => [time.millisecondsSinceEpoch, download, upload, ping, jitter, loss];
+
+  /// Older saved results have only the first three values.
+  factory SpeedResult.fromJson(List<dynamic> j) {
+    double? at(int i) => j.length > i ? (j[i] as num?)?.toDouble() : null;
+    return SpeedResult(DateTime.fromMillisecondsSinceEpoch(j[0] as int), at(1)!, at(2)!,
+        ping: at(3), jitter: at(4), loss: at(5));
+  }
+
+  /// Rough guide from download speed, not a streaming test.
+  String get videoQuality => download >= 25
+      ? '4K'
+      : download >= 8
+          ? 'Full HD (1080p)'
+          : download >= 5
+              ? 'HD (720p)'
+              : download >= 2
+                  ? 'SD (480p)'
+                  : 'Low quality only';
 }

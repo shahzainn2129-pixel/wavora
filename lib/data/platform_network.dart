@@ -12,6 +12,7 @@ abstract class NetworkService {
   Future<(int, int)?> traffic();
   Future<void> askPermission();
   Future<void> open(String url);
+  Future<void> share(String text);
   Future<List<Device>> scan(String ownIp, String? gateway);
   Future<bool> reachable(String ip);
   Future<bool> portOpen(String ip, int port);
@@ -47,6 +48,9 @@ class PlatformNetwork implements NetworkService {
 
   @override
   Future<void> open(String url) => _channel.invokeMethod('open', url);
+
+  @override
+  Future<void> share(String text) => _channel.invokeMethod('share', text);
 
   @override
   Future<bool> portOpen(String ip, int port) async {

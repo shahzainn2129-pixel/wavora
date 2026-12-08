@@ -6,7 +6,7 @@ import '../state/app_state.dart';
 import 'info_screen.dart';
 import 'router_info.dart';
 
-const appVersion = '1.1.0';
+const appVersion = '1.2.0';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});

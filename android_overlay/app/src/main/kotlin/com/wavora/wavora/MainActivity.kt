@@ -39,6 +39,12 @@ class MainActivity : FlutterActivity() {
                             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.arguments as String)))
                             result.success(null)
                         }
+                        "share" -> {
+                            val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                                .putExtra(Intent.EXTRA_TEXT, call.arguments as String)
+                            startActivity(Intent.createChooser(send, "Share result"))
+                            result.success(null)
+                        }
                         else -> result.notImplemented()
                     }
                 } catch (e: Exception) {

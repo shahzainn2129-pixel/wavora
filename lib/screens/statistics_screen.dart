@@ -45,7 +45,13 @@ class StatisticsScreen extends StatelessWidget {
             Text('Download: ${last?.download.toStringAsFixed(1) ?? '—'} Mbps', style: mutedStyle),
             Text('Upload: ${last?.upload.toStringAsFixed(1) ?? '—'} Mbps', style: mutedStyle),
           ]),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          Row(children: [
+            _Metric('Ping', last?.ping, 'ms'),
+            _Metric('Jitter', last?.jitter, 'ms'),
+            _Metric('Loss', last?.loss, '%'),
+          ]),
+          const SizedBox(height: 4),
           PrimaryButton(label: 'Start speed test', busy: state.testing, onPressed: state.runSpeedTest),
           const SizedBox(height: 8),
           Text(
@@ -53,6 +59,30 @@ class StatisticsScreen extends StatelessWidget {
             style: mutedStyle,
             textAlign: TextAlign.center,
           ),
+          if (last != null) ...[
+            const SizedBox(height: 16),
+            MenuRow(
+              icon: Icons.ondemand_video_outlined,
+              title: 'Video: ${last.videoQuality}',
+              subtitle: 'Estimate from download speed',
+              trailing: const SizedBox(),
+            ),
+            if (state.publicIp != null)
+              MenuRow(
+                icon: Icons.dns_outlined,
+                title: 'Server: Cloudflare ${state.server ?? ''}',
+                subtitle: 'Your public IP: ${state.publicIp}',
+                trailing: const SizedBox(),
+              ),
+            MenuRow(
+              icon: Icons.share_outlined,
+              title: 'Share result',
+              onTap: () => state.network.share('WAVORA speed test\n'
+                  'Download: ${last.download.toStringAsFixed(1)} Mbps\n'
+                  'Upload: ${last.upload.toStringAsFixed(1)} Mbps\n'
+                  'Ping: ${last.ping?.round() ?? '—'} ms'),
+            ),
+          ],
           const SizedBox(height: 24),
           Row(children: [
             const Expanded(child: Text('Usage Statistics', style: titleStyle)),
@@ -79,18 +109,37 @@ class StatisticsScreen extends StatelessWidget {
             style: mutedStyle,
           ),
           const SizedBox(height: 20),
-          const Text('Speed test history', style: strongStyle),
+          Row(children: [
+            const Expanded(child: Text('Speed test history', style: strongStyle)),
+            if (state.history.isNotEmpty) TextButton(onPressed: state.clearHistory, child: const Text('Clear')),
+          ]),
           const SizedBox(height: 12),
           if (state.history.isEmpty) const Text('No tests yet.', style: mutedStyle),
           for (final h in state.history.reversed.take(10))
             MenuRow(
               icon: Icons.speed,
               title: '↓ ${h.download.toStringAsFixed(1)}   ↑ ${h.upload.toStringAsFixed(1)} Mbps',
-              subtitle: '${h.time.day}/${h.time.month}  ${h.time.hour}:${h.time.minute.toString().padLeft(2, '0')}',
+              subtitle: '${h.time.day}/${h.time.month}  ${h.time.hour}:${h.time.minute.toString().padLeft(2, '0')}'
+                  '${h.ping == null ? '' : '  •  ping ${h.ping!.round()} ms'}',
               trailing: const SizedBox(),
             ),
         ]),
       ),
     ]);
   }
+}
+
+class _Metric extends StatelessWidget {
+  const _Metric(this.label, this.value, this.unit);
+  final String label, unit;
+  final double? value;
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: Column(children: [
+          Text(value == null ? '—' : '${value!.round()} $unit', style: strongStyle),
+          Text(label, style: mutedStyle),
+          const SizedBox(height: 12),
+        ]),
+      );
 }

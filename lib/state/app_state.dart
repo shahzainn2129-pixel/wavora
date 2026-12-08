@@ -23,6 +23,7 @@ class AppState extends ChangeNotifier {
   String userName = 'Your name';
   String? routerHint;
   String? speedError;
+  String? publicIp, server;
   int weeks = 1;
   int tab = 0;
   bool loading = false, scanning = false, testing = false;
@@ -58,8 +59,7 @@ class AppState extends ChangeNotifier {
       userName = json['user'] as String;
       routers = [for (final r in json['routers'] as List) SavedRouter(r['ip'] as String, r['name'] as String)];
       history = [
-        for (final h in json['history'] as List)
-          SpeedResult(DateTime.fromMillisecondsSinceEpoch(h[0] as int), (h[1] as num).toDouble(), (h[2] as num).toDouble())
+        for (final h in json['history'] as List) SpeedResult.fromJson(h as List)
       ];
       usage.restore(json['usage'] as Map<String, dynamic>);
       (json['labels'] as Map<String, dynamic>).forEach((k, v) => _labels[k] = v as List);
@@ -145,13 +145,20 @@ class AppState extends ChangeNotifier {
 
     try {
       final test = SpeedTest();
+      phase = 'Checking ping…';
+      progress(0);
+      final (ip, colo) = await test.connectionInfo();
+      publicIp = ip;
+      server = colo;
+      final (ping, jitter) = await test.latency();
+      final loss = await test.packetLoss();
       phase = 'Testing download…';
       progress(0);
       final down = await test.download(progress);
       phase = 'Testing upload…';
       progress(0);
       final up = await test.upload(progress);
-      history = [...history, SpeedResult(DateTime.now(), down, up)];
+      history = [...history, SpeedResult(DateTime.now(), down, up, ping: ping, jitter: jitter, loss: loss)];
       if (history.length > 30) history = history.sublist(history.length - 30);
       await _save();
     } catch (_) {
@@ -177,6 +184,12 @@ class AppState extends ChangeNotifier {
     await secrets.write('pw_$ip', '');
     await _save();
     notifyListeners();
+  }
+
+  Future<void> clearHistory() async {
+    history = [];
+    notifyListeners();
+    await _save();
   }
 
   void setWeeks(int value) {
